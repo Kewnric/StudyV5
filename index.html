@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script>
+    (function () {
+      const savedTheme = localStorage.getItem('theme') || 'dark';
+      document.documentElement.setAttribute('data-theme', savedTheme);
+      if (localStorage.getItem('sidebarExpanded') === 'true') {
+        document.documentElement.setAttribute('data-sidebar', 'expanded');
+      }
+    })();
+  </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="StudySession Pro — Your personal coding practice dashboard.">
+  <title>StudySession Pro</title>
+
+  <link rel="stylesheet" href="css/global.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/editor.css">
+  <link rel="stylesheet" href="css/layout.css">
+  <link rel="stylesheet" href="css/home.css">
+  <link rel="stylesheet" href="css/tutorial.css">
+  <link rel="stylesheet" href="css/quest-board.css">
+  <link rel="stylesheet" href="css/visualization.css">
+  <link rel="stylesheet" href="css/notes-practice-inline.css">
+
+  <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+  <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+  <script src="js/JSCPP.es5.min.js"></script>
+</head>
+
+<body>
+
+  <div class="app-layout">
+
+    <nav class="app-sidebar">
+      <div class="sidebar-top">
+        <div class="sidebar-header-wrapper">
+          <button onclick="toggleSidebar()" class="sidebar-toggle-btn" type="button" title="Toggle Sidebar">
+            <i data-lucide="menu"></i>
+          </button>
+          <a href="#/home" id="brand-link">
+            <i data-lucide="code-2" style="color: var(--color-primary); min-width: 24px;"></i>
+            <span>StudySession</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="sidebar-menu">
+        <a href="#/home" class="sidebar-link active" id="nav-home">
+          <i data-lucide="home"></i> <span class="sidebar-label">Home</span>
+        </a>
+        <a href="#/browse" class="sidebar-link" id="nav-browse">
+          <i data-lucide="layout-template"></i> <span class="sidebar-label">Coding Library</span>
+        </a>
+        <a href="#/study" class="sidebar-link" id="nav-study">
+          <i data-lucide="book-open"></i> <span class="sidebar-label">Notes Library</span>
+        </a>
+        <a href="#/analytics" class="sidebar-link" id="nav-analytics">
+          <i data-lucide="bar-chart-3"></i> <span class="sidebar-label">Analytics</span>
+        </a>
+        <a href="#/admin" class="sidebar-link" id="nav-admin">
+          <i data-lucide="settings"></i> <span class="sidebar-label">Admin</span>
+        </a>
+        <a href="#/visualization" class="sidebar-link" id="nav-mindmap">
+          <i data-lucide="git-branch"></i> <span class="sidebar-label">Visualize</span>
+        </a>
+        <a href="#/quests" class="sidebar-link" id="nav-quests">
+          <i data-lucide="scroll-text"></i> <span class="sidebar-label">Quest Board</span>
+        </a>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button onclick="toggleTheme()" class="sidebar-link" type="button">
+          <i data-lucide="moon" id="theme-icon"></i> <span class="sidebar-label">Theme</span>
+        </button>
+        <button onclick="handleDataExport()" class="sidebar-link" type="button" id="export-btn-sidebar">
+          <i data-lucide="download"></i> <span class="sidebar-label">Export Data</span>
+        </button>
+        <label class="sidebar-link" style="cursor: pointer; margin: 0;">
+          <i data-lucide="upload"></i> <span class="sidebar-label">Import Data</span>
+          <input type="file" accept=".json" class="hidden" id="import-input" onchange="handleDataImport(event)" />
+        </label>
+        <button onclick="handleDataReset()" class="sidebar-link" style="color: var(--color-danger);" type="button"
+          title="Reset All Data">
+          <i data-lucide="trash-2"></i> <span class="sidebar-label">Reset Data</span>
+        </button>
+      </div>
+    </nav>
+
+    <div id="spa-content"></div>
+
+  </div>
+
+  <div id="dialog-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div id="dialog-icon" class="modal-icon"></div>
+      <h2 id="dialog-title" class="modal-title"></h2>
+      <p id="dialog-msg" class="modal-desc"></p>
+      <div id="dialog-actions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="result-modal" class="modal-overlay hidden">
+    <div class="modal-content modal-content-lg">
+      <div id="rm-icon" class="modal-icon"></div>
+      <h2 id="rm-title" class="modal-title" style="font-size:1.75rem;"></h2>
+      <p id="rm-desc" class="modal-desc"></p>
+      <div id="rm-actions" class="modal-actions"></div>
+    </div>
+  </div>
+
+  <div id="timer-modal" class="modal-overlay hidden">
+    <div class="modal-content">
+      <div class="modal-icon"><i data-lucide="settings-2"
+          style="width:48px;height:48px;color:var(--color-primary);"></i></div>
+      <h2 class="modal-title">Session Setup</h2>
+      <p class="modal-desc" style="font-size:0.875rem;">Select a version and set an optional time limit.</p>
+      <div style="text-align:left; margin-bottom:1.5rem;">
+        <label class="form-label">Select Version</label>
+        <select id="timer-variant-select" class="form-select" style="font-weight:600;"></select>
+      </div>
+      <div style="display:flex; gap:0.5rem; margin-bottom:1.5rem; text-align:left;">
+        <div style="flex:1;"><label class="form-label" style="text-align:center;">Hours</label><input type="number"
+            id="timer-h" min="0" value="0" class="form-input" style="text-align:center;" /></div>
+        <div style="flex:1;"><label class="form-label" style="text-align:center;">Mins</label><input type="number"
+            id="timer-m" min="0" value="0" class="form-input" style="text-align:center;" /></div>
+        <div style="flex:1;"><label class="form-label" style="text-align:center;">Secs</label><input type="number"
+            id="timer-s" min="0" value="0" class="form-input" style="text-align:center;" /></div>
+      </div>
+      <div class="modal-actions">
+        <button onclick="closeTimerModal()" class="btn btn-secondary">Cancel</button>
+        <button onclick="confirmStartPractice()" class="btn btn-primary"><i data-lucide="play"
+            style="width:16px;height:16px;fill:currentColor;"></i> Start</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mindmap-overlay" class="mindmap-overlay hidden">
+    <div class="mindmap-panel">
+      <div class="mindmap-header">
+        <h2><i data-lucide="git-branch" style="color:var(--color-primary);"></i> Hierarchy Visualization</h2>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <div id="mindmap-scope-tabs" class="mindmap-scope-tabs"></div>
+          <button class="btn btn-ghost btn-sm" onclick="mindmapExpandAll()" title="Expand All"><i
+              data-lucide="maximize-2" style="width:16px;height:16px;"></i></button>
+          <button class="btn btn-ghost btn-sm" onclick="mindmapCollapseAll()" title="Collapse All"><i
+              data-lucide="minimize-2" style="width:16px;height:16px;"></i></button>
+          <button class="btn btn-ghost" onclick="closeMindmap()" title="Close"><i data-lucide="x"
+              style="width:20px;height:20px;"></i></button>
+        </div>
+      </div>
+      <div id="mindmap-body" class="mindmap-body"></div>
+    </div>
+  </div>
+
+  <div id="hurt-overlay" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:99999;">
+  </div>
+
+  <div id="icon-picker-overlay" class="modal-overlay hidden"
+    style="backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);background-color:rgba(0,0,0,0.4);">
+    <div class="modal-content" style="max-width:500px;width:95%;max-height:80vh;display:flex;flex-direction:column;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h2 class="modal-title" style="margin:0;">Choose Icon</h2>
+        <button onclick="closeIconPicker()" class="btn btn-ghost"><i data-lucide="x"
+            style="width:24px;height:24px;"></i></button>
+      </div>
+      <div class="search-container" style="margin-bottom:1rem;">
+        <i data-lucide="search"></i>
+        <input type="text" id="icon-picker-search" oninput="filterIcons()" placeholder="Search icons..."
+          class="search-input">
+      </div>
+      <div id="icon-picker-grid"
+        style="flex:1;overflow-y:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(48px,1fr));gap:0.5rem;padding:0.5rem;">
+      </div>
+    </div>
+  </div>
+
+  <div id="answer-key-modal" class="modal-overlay hidden"
+    style="backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);background-color:rgba(0,0,0,0.4);">
+    <div class="modal-content"
+      style="max-width:1200px;width:95%;max-height:90vh;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h2 class="modal-title" style="margin:0;">Modify Answer Key</h2>
+        <button onclick="closeAnswerKeyModal()" class="btn btn-ghost" style="padding:0.25rem;"><i data-lucide="x"
+            style="width:24px;height:24px;"></i></button>
+      </div>
+      <div style="flex:1;overflow-y:auto;margin-bottom:1rem;padding-right:0.5rem;" id="answer-key-content"></div>
+      <div class="modal-actions" style="margin-top:0;padding-top:1rem;border-top:1px solid var(--border-color);">
+        <button onclick="closeAnswerKeyModal()" class="btn btn-secondary">Cancel</button>
+        <button onclick="bulkAddAnswers()" class="btn btn-secondary"
+          style="border-color:var(--color-primary);color:var(--color-primary);"><i data-lucide="layers"
+            style="width:16px;height:16px;margin-right:0.5rem;"></i>Parse and apply bulk add</button>
+        <button onclick="saveAnswerKeyModal()" class="btn btn-primary">Save Answer Key</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="given-question-modal" class="modal-overlay hidden"
+    style="backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);background-color:rgba(0,0,0,0.4);">
+    <div class="modal-content"
+      style="max-width:1200px;width:95%;max-height:90vh;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <h2 class="modal-title" style="margin:0;">Modify Given Question</h2>
+        <button onclick="closeGivenQuestionModal()" class="btn btn-ghost" style="padding:0.25rem;"><i data-lucide="x"
+            style="width:24px;height:24px;"></i></button>
+      </div>
+      <div style="flex:1;overflow-y:auto;margin-bottom:1rem;padding-right:0.5rem;" id="given-question-content"></div>
+      <div class="modal-actions" style="margin-top:0;padding-top:1rem;border-top:1px solid var(--border-color);">
+        <button onclick="closeGivenQuestionModal()" class="btn btn-secondary">Cancel</button>
+        <button onclick="bulkAddGivenQuestions()" class="btn btn-secondary"
+          style="border-color:var(--color-primary);color:var(--color-primary);"><i data-lucide="layers"
+            style="width:16px;height:16px;margin-right:0.5rem;"></i>Parse and apply bulk add</button>
+        <button onclick="saveGivenQuestionModal()" class="btn btn-primary">Save Given Questions</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="hint-modal" class="modal-overlay hidden">
+    <div class="modal-content" style="max-width: 500px;">
+      <div class="modal-icon"><i data-lucide="lightbulb" style="width:48px;height:48px;color:var(--color-warning);"></i>
+      </div>
+      <h2 class="modal-title">Hint</h2>
+      <p class="modal-desc" id="hint-modal-text"></p>
+      <div class="modal-actions">
+        <button onclick="closeHintModal()" class="btn btn-secondary" style="width:100%;">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/state.js"></script>
+  <script src="js/utils.js"></script>
+  <script src="js/syntax.js"></script>
+  <script src="js/diff.js"></script>
+  <script src="js/editor.js"></script>
+  <script src="js/dialogs.js"></script>
+  <script src="js/navigation.js"></script>
+  <script src="js/icon-picker.js"></script>
+  <script src="js/mindmap.js"></script>
+  <script src="js/io.js"></script>
+  <script src="js/text-effects.js"></script>
+  <script src="js/home.js"></script>
+  <script src="js/browse.js"></script>
+  <script src="js/study.js"></script>
+  <script src="js/notes.js"></script>
+  <script src="js/history.js"></script>
+  <script src="js/admin-core.js"></script>
+  <script src="js/admin-practice.js"></script>
+  <script src="js/admin-training.js"></script>
+  <script src="js/practice.js"></script>
+  <script src="js/solution.js"></script>
+  <script src="js/notes-practice.js"></script>
+  <script src="js/notes-solution.js"></script>
+  <script src="js/visualization.js"></script>
+  <script src="js/quest-board.js"></script>
+  <script src="js/tutorial.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/spa-templates.js"></script>
+  <script src="js/spa-templates-2.js"></script>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      initTheme();
+      registerAllRoutes();
+      SpaRouter.init();
+    });
+  </script>
+
+</body>
+
+</html>
